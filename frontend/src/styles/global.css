@@ -1,0 +1,207 @@
+@import '../assets/theme.css';
+
+:root {
+  --ag-gold-bright: #f5d68e;
+  --ag-gold-deep: #9c7432;
+  --ag-navy-deep: #0b1322;
+  --ag-navy-glass: rgba(15, 25, 42, 0.88);
+  --ag-navy-panel: rgba(23, 36, 58, 0.92);
+  --ag-border-gold: rgba(229, 190, 120, 0.42);
+  --ag-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.55);
+  --ag-font-sans: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --ag-font-mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--ag-bg);
+  color: var(--ag-text);
+  font-family: var(--ag-font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--ag-accent);
+  outline-offset: 2px;
+}
+
+/* Shared Commercial Card-Game Buttons */
+.btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: var(--ag-radius);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: #1c1305;
+  background: linear-gradient(180deg, #f6dc99 0%, #d4a652 60%, #b58435 100%);
+  border: 1px solid #fae6b0;
+  box-shadow: 0 4px 14px rgba(229, 190, 120, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.btn-gold:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(229, 190, 120, 0.48);
+}
+
+.btn-gold:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-navy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: var(--ag-radius);
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ag-text);
+  background: linear-gradient(180deg, #273a58 0%, #18253a 100%);
+  border: 1px solid var(--ag-border-gold);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+}
+
+.btn-navy:hover:not(:disabled) {
+  background: linear-gradient(180deg, #324a70 0%, #1f304b 100%);
+  border-color: var(--ag-accent);
+  transform: translateY(-1px);
+}
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: var(--ag-radius);
+  font-weight: 700;
+  font-size: 13px;
+  color: #fff5f5;
+  background: linear-gradient(180deg, #c94646 0%, #8f2626 100%);
+  border: 1px solid #f87171;
+  box-shadow: 0 4px 12px rgba(248, 113, 113, 0.28);
+  transition: filter 0.14s ease, transform 0.14s ease;
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+/* Modal Backdrop & Panel */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 10, 20, 0.76);
+  backdrop-filter: blur(5px);
+  padding: 16px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 780px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ag-navy-panel);
+  border: 1px solid var(--ag-border-gold);
+  border-radius: 12px;
+  box-shadow: var(--ag-shadow-lg);
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(229, 190, 120, 0.22);
+  background: rgba(11, 19, 34, 0.75);
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ag-gold-bright);
+  letter-spacing: 0.04em;
+}
+
+.modal-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid rgba(229, 190, 120, 0.2);
+  background: rgba(11, 19, 34, 0.65);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.4);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(229, 190, 120, 0.35);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(229, 190, 120, 0.6);
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

@@ -1,0 +1,374 @@
+{
+  "version": "1.0",
+  "style": "navy-bronze fantasy tabletop",
+  "assetRoot": "frontend/src/assets",
+  "note": "Images are RGB with opaque backgrounds. Cropped concept tiles are prototype assets, not independent HD transparent sprites.",
+  "assets": {
+    "board": {
+      "path": "backgrounds/battle-board.webp",
+      "width": 1672,
+      "height": 941,
+      "source": "generated standalone background",
+      "kind": "background",
+      "alpha": false
+    },
+    "digit_0": {
+      "path": "cards/digit-0.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "digit_1": {
+      "path": "cards/digit-1.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "digit_2": {
+      "path": "cards/digit-2.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "digit_3": {
+      "path": "cards/digit-3.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "digit_4": {
+      "path": "cards/digit-4.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "digit_5": {
+      "path": "cards/digit-5.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "digit_6": {
+      "path": "cards/digit-6.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "digit_7": {
+      "path": "cards/digit-7.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "digit_8": {
+      "path": "cards/digit-8.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "digit_9": {
+      "path": "cards/digit-9.webp",
+      "width": 83,
+      "height": 114,
+      "source": "concept-01 crop",
+      "kind": "counter",
+      "alpha": false
+    },
+    "single_4": {
+      "path": "icons/effects/single_4.webp",
+      "width": 94,
+      "height": 89,
+      "source": "concept-01 crop",
+      "kind": "single-effect",
+      "alpha": false
+    },
+    "single_5": {
+      "path": "icons/effects/single_5.webp",
+      "width": 93,
+      "height": 89,
+      "source": "concept-01 crop",
+      "kind": "single-effect",
+      "alpha": false
+    },
+    "single_6": {
+      "path": "icons/effects/single_6.webp",
+      "width": 92,
+      "height": 89,
+      "source": "concept-01 crop",
+      "kind": "single-effect",
+      "alpha": false
+    },
+    "single_7": {
+      "path": "icons/effects/single_7.webp",
+      "width": 92,
+      "height": 89,
+      "source": "concept-01 crop",
+      "kind": "single-effect",
+      "alpha": false
+    },
+    "single_8": {
+      "path": "icons/effects/single_8.webp",
+      "width": 94,
+      "height": 89,
+      "source": "concept-01 crop",
+      "kind": "single-effect",
+      "alpha": false
+    },
+    "single_9": {
+      "path": "icons/effects/single_9.webp",
+      "width": 92,
+      "height": 89,
+      "source": "concept-01 crop",
+      "kind": "single-effect",
+      "alpha": false
+    },
+    "single_0": {
+      "path": "icons/effects/single_0.webp",
+      "width": 82,
+      "height": 89,
+      "source": "concept-01 crop",
+      "kind": "single-effect",
+      "alpha": false
+    },
+    "combo_1_1": {
+      "path": "icons/effects/combo_1_1.webp",
+      "width": 96,
+      "height": 65,
+      "source": "concept-02 crop",
+      "kind": "combo-effect",
+      "alpha": false
+    },
+    "combo_4_4": {
+      "path": "icons/effects/combo_4_4.webp",
+      "width": 91,
+      "height": 64,
+      "source": "concept-02 crop",
+      "kind": "combo-effect",
+      "alpha": false
+    },
+    "combo_5_5": {
+      "path": "icons/effects/combo_5_5.webp",
+      "width": 100,
+      "height": 74,
+      "source": "concept-02 crop",
+      "kind": "combo-effect",
+      "alpha": false
+    },
+    "combo_5_8": {
+      "path": "icons/effects/combo_5_8.webp",
+      "width": 93,
+      "height": 73,
+      "source": "concept-02 crop",
+      "kind": "combo-effect",
+      "alpha": false
+    },
+    "combo_6_8": {
+      "path": "icons/effects/combo_6_8.webp",
+      "width": 90,
+      "height": 64,
+      "source": "concept-02 crop",
+      "kind": "combo-effect",
+      "alpha": false
+    },
+    "combo_0_0": {
+      "path": "icons/effects/combo_0_0.webp",
+      "width": 97,
+      "height": 72,
+      "source": "concept-02 crop",
+      "kind": "combo-effect",
+      "alpha": false
+    },
+    "avatar_1": {
+      "path": "avatars/default-01.webp",
+      "width": 83,
+      "height": 83,
+      "source": "concept-01 crop",
+      "kind": "avatar",
+      "alpha": false
+    },
+    "avatar_2": {
+      "path": "avatars/default-02.webp",
+      "width": 83,
+      "height": 83,
+      "source": "concept-01 crop",
+      "kind": "avatar",
+      "alpha": false
+    },
+    "avatar_3": {
+      "path": "avatars/default-03.webp",
+      "width": 83,
+      "height": 83,
+      "source": "concept-01 crop",
+      "kind": "avatar",
+      "alpha": false
+    },
+    "avatar_4": {
+      "path": "avatars/default-04.webp",
+      "width": 83,
+      "height": 83,
+      "source": "concept-01 crop",
+      "kind": "avatar",
+      "alpha": false
+    },
+    "status_hp": {
+      "path": "icons/status/hp.webp",
+      "width": 76,
+      "height": 63,
+      "source": "concept-02 crop",
+      "kind": "status",
+      "alpha": false
+    },
+    "status_shield": {
+      "path": "icons/status/shield.webp",
+      "width": 61,
+      "height": 64,
+      "source": "concept-02 crop",
+      "kind": "status",
+      "alpha": false
+    },
+    "status_extra-shield": {
+      "path": "icons/status/extra-shield.webp",
+      "width": 64,
+      "height": 64,
+      "source": "concept-02 crop",
+      "kind": "status",
+      "alpha": false
+    },
+    "status_wine": {
+      "path": "icons/status/wine.webp",
+      "width": 62,
+      "height": 64,
+      "source": "concept-02 crop",
+      "kind": "status",
+      "alpha": false
+    },
+    "status_dying": {
+      "path": "icons/status/dying.webp",
+      "width": 71,
+      "height": 64,
+      "source": "concept-02 crop",
+      "kind": "status",
+      "alpha": false
+    },
+    "status_dead": {
+      "path": "icons/status/dead.webp",
+      "width": 68,
+      "height": 64,
+      "source": "concept-02 crop",
+      "kind": "status",
+      "alpha": false
+    },
+    "logo": {
+      "path": "branding/logo.webp",
+      "width": 474,
+      "height": 195,
+      "source": "concept-01 crop",
+      "kind": "branding",
+      "alpha": false
+    }
+  },
+  "effects": {
+    "single_4": {
+      "asset": "single_4",
+      "placeholder": false
+    },
+    "single_5": {
+      "asset": "single_5",
+      "placeholder": false
+    },
+    "single_6": {
+      "asset": "single_6",
+      "placeholder": false
+    },
+    "single_7": {
+      "asset": "single_7",
+      "placeholder": false
+    },
+    "single_8": {
+      "asset": "single_8",
+      "placeholder": false
+    },
+    "single_9": {
+      "asset": "single_9",
+      "placeholder": false
+    },
+    "single_0": {
+      "asset": "single_0",
+      "placeholder": false
+    },
+    "combo_1_1": {
+      "asset": "combo_1_1",
+      "placeholder": false
+    },
+    "combo_4_4": {
+      "asset": "combo_4_4",
+      "placeholder": false
+    },
+    "combo_5_5": {
+      "asset": "combo_5_5",
+      "placeholder": false
+    },
+    "combo_5_8": {
+      "asset": "combo_5_8",
+      "placeholder": false
+    },
+    "combo_6_8": {
+      "asset": "combo_6_8",
+      "placeholder": false
+    },
+    "combo_0_0": {
+      "asset": "combo_0_0",
+      "placeholder": false
+    },
+    "combo_2_2": {
+      "asset": "single_9",
+      "placeholder": true
+    },
+    "combo_3_3": {
+      "asset": "single_0",
+      "placeholder": true
+    },
+    "combo_6_6": {
+      "asset": "single_6",
+      "placeholder": true
+    },
+    "combo_7_7": {
+      "asset": "single_7",
+      "placeholder": true
+    },
+    "combo_8_8": {
+      "asset": "single_8",
+      "placeholder": true
+    },
+    "combo_1_8": {
+      "asset": "single_8",
+      "placeholder": true
+    },
+    "combo_4_8": {
+      "asset": "single_8",
+      "placeholder": true
+    },
+    "combo_0_8": {
+      "asset": "single_8",
+      "placeholder": true
+    }
+  }
+}

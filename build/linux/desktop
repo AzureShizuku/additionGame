@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=My Product
+Comment=A AdditionGame application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/additiongame.exe %u
+Terminal=false
+Type=Application
+Icon=additiongame.exe
+Categories=Utility;
+StartupWMClass=additiongame.exe
+
+ 

@@ -1,0 +1,15 @@
+/* Optional art-direction tokens. Import into the app's actual root stylesheet. */
+:root {
+  --ag-bg: #111827;
+  --ag-board: #132f3b;
+  --ag-panel: #1e293b;
+  --ag-border: #334155;
+  --ag-accent: #e5be78;
+  --ag-text: #e5e7eb;
+  --ag-muted: #94a3b8;
+  --ag-damage: #f87171;
+  --ag-heal: #4ade80;
+  --ag-shield: #60a5fa;
+  --ag-space: 8px;
+  --ag-radius: 8px;
+}
