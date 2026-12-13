@@ -25,11 +25,14 @@ function rotateSeatsForActive(players: PlayerView[], activeId: string): PlayerVi
 
 export function BattleScene() {
   const {
+    mode,
+    myPlayerId,
     view,
     activeActorId,
     events,
     deadlineUnixMs,
     avatarMap,
+    botPlayerIds,
     submitting,
     errorBanner,
     previewTouch,
@@ -89,7 +92,22 @@ export function BattleScene() {
   if (!view) return null;
 
   const responderId = activeActorId || view.currentPlayerId;
-  const ordered = rotateSeatsForActive(players, responderId);
+  const isBotActing = botPlayerIds.includes(responderId);
+  const isRemoteOpponentActing = mode === 'remote' && myPlayerId !== null && responderId !== myPlayerId;
+  const canLocalUserAct = !isBotActing && !isRemoteOpponentActing;
+
+  // Keep human perspective anchored at bottom in online or 1-human-vs-AI matches so opponent cards visibly fly down!
+  let perspectiveId = responderId;
+  if (mode === 'remote' && myPlayerId) {
+    perspectiveId = myPlayerId;
+  } else if (mode === 'local' && botPlayerIds.length > 0) {
+    const humans = players.filter((p) => !botPlayerIds.includes(p.id));
+    if (humans.length === 1) {
+      perspectiveId = humans[0].id;
+    }
+  }
+
+  const ordered = rotateSeatsForActive(players, perspectiveId);
   const bottomPlayer = ordered[0];
   const opponents = ordered.slice(1);
 
@@ -191,7 +209,7 @@ export function BattleScene() {
       player={p}
       avatarKey={avatarFor(p.id)}
       view={view}
-      isActiveActor={p.id === responderId}
+      isActiveActor={canLocalUserAct && p.id === responderId}
       isBottomSeat={isBottom}
       selectedSource={selectedSource}
       selectedTarget={selectedTarget}
@@ -410,8 +428,17 @@ export function BattleScene() {
                 </div>
               )}
 
+              {/* Opponent / AI Acting Indicator */}
+              {!canLocalUserAct && (
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--ag-gold-bright)', lineHeight: 1.6 }}>
+                  {isBotActing
+                    ? `AI【${activePlayerObj?.name ?? responderId}】正在思考并执行操作...`
+                    : `等待【${activePlayerObj?.name ?? responderId}】操作中...`}
+                </div>
+              )}
+
               {/* Pending: ATTACK_TARGETS */}
-              {pending?.kind === PendingKind.PendingAttackTargets && (
+              {canLocalUserAct && pending?.kind === PendingKind.PendingAttackTargets && (
                 <>
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ag-gold-bright)' }}>
                     【{EFFECT_NAME_BY_ID[pending.options.effectId ?? ''] ?? pending.promptCode}】请选择攻击目标
@@ -442,7 +469,7 @@ export function BattleScene() {
               )}
 
               {/* Pending: SPLIT_DAMAGE (Twin Eagles 8,8) */}
-              {pending?.kind === PendingKind.PendingSplitDamage && (
+              {canLocalUserAct && pending?.kind === PendingKind.PendingSplitDamage && (
                 <>
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ag-gold-bright)' }}>
                     【双枪沙鹰】分配 {splitTotalRequired} 点伤害
@@ -472,7 +499,7 @@ export function BattleScene() {
               )}
 
               {/* Pending: SWAP_COUNTER (Hook 9) */}
-              {pending?.kind === PendingKind.PendingSwapCounter && (
+              {canLocalUserAct && pending?.kind === PendingKind.PendingSwapCounter && (
                 <>
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ag-gold-bright)' }}>
                     【钩子】请选择一名他方玩家的计数器进行交换
@@ -504,7 +531,7 @@ export function BattleScene() {
               )}
 
               {/* Touch Preview */}
-              {!pending && touchPreview && selectedSource && selectedTarget && (
+              {canLocalUserAct && !pending && touchPreview && selectedSource && selectedTarget && (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <MiniDigit digit={touchPreview.before} label="来源" />
@@ -563,7 +590,7 @@ export function BattleScene() {
               )}
 
               {/* Idle Guidance */}
-              {!pending && !touchPreview && (
+              {canLocalUserAct && !pending && !touchPreview && (
                 <div style={{ fontSize: 14, color: '#e2e8f0', lineHeight: 1.6 }}>
                   {view.legalActions.canTouch ? (
                     selectedSource ? (
@@ -735,7 +762,7 @@ export function BattleScene() {
           <button
             type="button"
             className="btn-gold"
-            disabled={!view.legalActions.canEndAction || submitting}
+            disabled={!canLocalUserAct || !view.legalActions.canEndAction || submitting}
             title={endActionDisabledReason}
             onClick={() => void handleEndAction()}
           >
@@ -744,8 +771,8 @@ export function BattleScene() {
         </div>
       </footer>
 
-      {/* MANDATORY RESCUE MODAL (highest priority) */}
-      {pending?.kind === PendingKind.PendingRescue && (
+      {/* MANDATORY RESCUE MODAL (highest priority, only for human responder) */}
+      {canLocalUserAct && pending?.kind === PendingKind.PendingRescue && (
         <RescueModal
           view={view}
           pending={pending}

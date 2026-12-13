@@ -15,6 +15,7 @@ import (
 const (
 	DefaultTurnTimeout   = 30 * time.Second
 	DefaultRescueTimeout = 15 * time.Second
+	DefaultBotStepDelay  = 750 * time.Millisecond
 )
 
 // ErrCommandIDConflict is returned when the same (actorId, commandId) is reused with a different payload.
@@ -57,6 +58,9 @@ type LocalSession struct {
 	subscribers    map[int]func(SessionUpdate)
 	bots           map[game.PlayerID]bot.Difficulty
 	botRNG         game.RNGState
+	botStepDelay   time.Duration
+	botTimer       *time.Timer
+	botGen         uint64
 	recorder       TurnRecorder
 	turnTimeout    time.Duration
 	rescueTimeout  time.Duration
@@ -81,6 +85,7 @@ func NewLocalSession(sessionID string, cfg game.MatchConfig, seed uint64) (*Loca
 		subscribers:   make(map[int]func(SessionUpdate)),
 		bots:          make(map[game.PlayerID]bot.Difficulty),
 		botRNG:        game.RNGState{Seed: seed ^ 0x13579, State: seed ^ 0x13579, Algorithm: "splitmix64-v1"},
+		botStepDelay:  DefaultBotStepDelay,
 		turnTimeout:   DefaultTurnTimeout,
 		rescueTimeout: DefaultRescueTimeout,
 	}
@@ -88,12 +93,27 @@ func NewLocalSession(sessionID string, cfg game.MatchConfig, seed uint64) (*Loca
 	return s, nil
 }
 
-// Close stops any active countdown timer and marks the session closed.
+// Close stops any active countdown or bot timers and marks the session closed.
 func (s *LocalSession) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.closed = true
 	s.stopTimerLocked()
+	s.stopBotTimerLocked()
+}
+
+// SetBotStepDelay adjusts the pacing delay between consecutive AI actions (for tests or UX tuning).
+func (s *LocalSession) SetBotStepDelay(d time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.botStepDelay = d
+}
+
+func (s *LocalSession) stopBotTimerLocked() {
+	if s.botTimer != nil {
+		s.botTimer.Stop()
+		s.botTimer = nil
+	}
 }
 
 // SetTimeouts configures per-turn and rescue countdown durations (0 disables timers).
@@ -183,8 +203,8 @@ func (s *LocalSession) handleTimeout(matchID string, version uint64, reqID strin
 	if s.recorder != nil {
 		s.recorder(actor, cmd, upd.Events, s.engine.Snapshot())
 	}
-	botNotifs := s.driveBotsLocked()
 	s.scheduleTimerLocked()
+	s.scheduleBotStepLocked()
 	deadline := s.deadlineUnixMs
 	notif := SessionUpdate{
 		SessionID:      s.sessionID,
@@ -197,19 +217,11 @@ func (s *LocalSession) handleTimeout(matchID string, version uint64, reqID strin
 		ActiveActor:    nextActor,
 		DeadlineUnixMs: deadline,
 	}
-	for i := range botNotifs {
-		botNotifs[i].DeadlineUnixMs = deadline
-	}
 	subs := s.snapshotSubsLocked()
 	s.mu.Unlock()
 
 	for _, fn := range subs {
 		fn(notif)
-	}
-	for _, bn := range botNotifs {
-		for _, fn := range subs {
-			fn(bn)
-		}
 	}
 }
 
@@ -220,27 +232,31 @@ func (s *LocalSession) SetRecorder(rec TurnRecorder) {
 	s.recorder = rec
 }
 
-// ConfigureBots marks specific PlayerIDs as AI-controlled and immediately steps any opening bot turns.
+// BotIDs returns the list of AI-controlled PlayerIDs in this session.
+func (s *LocalSession) BotIDs() []game.PlayerID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.bots) == 0 {
+		return nil
+	}
+	out := make([]game.PlayerID, 0, len(s.bots))
+	for id := range s.bots {
+		out = append(out, id)
+	}
+	return out
+}
+
+// ConfigureBots marks specific PlayerIDs as AI-controlled and schedules any opening bot turn asynchronously
+// so each bot action is paced with visible animations rather than resolving instantaneously.
 func (s *LocalSession) ConfigureBots(bots map[game.PlayerID]bot.Difficulty) {
 	s.mu.Lock()
 	s.bots = make(map[game.PlayerID]bot.Difficulty, len(bots))
 	for k, v := range bots {
 		s.bots[k] = v
 	}
-	notifs := s.driveBotsLocked()
 	s.scheduleTimerLocked()
-	deadline := s.deadlineUnixMs
-	for i := range notifs {
-		notifs[i].DeadlineUnixMs = deadline
-	}
-	subs := s.snapshotSubsLocked()
+	s.scheduleBotStepLocked()
 	s.mu.Unlock()
-
-	for _, n := range notifs {
-		for _, fn := range subs {
-			fn(n)
-		}
-	}
 }
 
 func (s *LocalSession) snapshotSubsLocked() []func(SessionUpdate) {
@@ -251,45 +267,88 @@ func (s *LocalSession) snapshotSubsLocked() []func(SessionUpdate) {
 	return subs
 }
 
-func (s *LocalSession) driveBotsLocked() []SessionUpdate {
-	var notifs []SessionUpdate
-	for steps := 0; steps < 64; steps++ {
-		snap := s.engine.Snapshot()
-		if snap.Status != game.MatchRunning {
-			break
-		}
-		actor := s.activeActorLocked()
-		diff, isBot := s.bots[actor]
-		if !isBot {
-			break
-		}
-		view := s.engine.ViewFor(actor)
-		cmd, err := bot.ChooseAction(view, actor, diff, &s.botRNG, fmt.Sprintf("local-bot-%d-%d", snap.Version, steps))
-		if err != nil {
-			break
-		}
-		upd, err := s.engine.Apply(actor, cmd)
-		if err != nil {
-			break
-		}
-		nextActor := s.activeActorLocked()
-		upd.View = s.engine.ViewFor(nextActor)
-		s.events = append(s.events, upd.Events...)
-		if s.recorder != nil {
-			s.recorder(actor, cmd, upd.Events, s.engine.Snapshot())
-		}
-		notifs = append(notifs, SessionUpdate{
-			SessionID:    s.sessionID,
-			MatchID:      upd.MatchID,
-			Version:      upd.Version,
-			FromEventSeq: upd.FromEventSeq,
-			ToEventSeq:   upd.ToEventSeq,
-			Events:       append([]game.Event(nil), upd.Events...),
-			View:         upd.View,
-			ActiveActor:  nextActor,
-		})
+// scheduleBotStepLocked schedules a single paced AI action if the current active actor is a bot.
+func (s *LocalSession) scheduleBotStepLocked() {
+	s.stopBotTimerLocked()
+	if s.closed || s.engine == nil {
+		return
 	}
-	return notifs
+	snap := s.engine.Snapshot()
+	if snap.Status != game.MatchRunning {
+		return
+	}
+	actor := s.activeActorLocked()
+	if _, isBot := s.bots[actor]; !isBot {
+		return
+	}
+	s.botGen++
+	gen := s.botGen
+	matchID := snap.MatchID
+	version := snap.Version
+	delay := s.botStepDelay
+	if delay < 0 {
+		delay = 0
+	}
+	s.botTimer = time.AfterFunc(delay, func() {
+		s.executeSingleBotStep(matchID, version, gen)
+	})
+}
+
+func (s *LocalSession) executeSingleBotStep(matchID string, version uint64, gen uint64) {
+	s.mu.Lock()
+	if s.closed || s.engine == nil || gen != s.botGen {
+		s.mu.Unlock()
+		return
+	}
+	snap := s.engine.Snapshot()
+	if snap.Status != game.MatchRunning || snap.MatchID != matchID || snap.Version != version {
+		s.mu.Unlock()
+		return
+	}
+	actor := s.activeActorLocked()
+	diff, isBot := s.bots[actor]
+	if !isBot {
+		s.mu.Unlock()
+		return
+	}
+	view := s.engine.ViewFor(actor)
+	cmd, err := bot.ChooseAction(view, actor, diff, &s.botRNG, fmt.Sprintf("local-bot-%d-%d", version, gen))
+	if err != nil {
+		s.mu.Unlock()
+		return
+	}
+	upd, err := s.engine.Apply(actor, cmd)
+	if err != nil {
+		s.mu.Unlock()
+		return
+	}
+	nextActor := s.activeActorLocked()
+	upd.View = s.engine.ViewFor(nextActor)
+	s.events = append(s.events, upd.Events...)
+	if s.recorder != nil {
+		s.recorder(actor, cmd, upd.Events, s.engine.Snapshot())
+	}
+	s.scheduleTimerLocked()
+	s.scheduleBotStepLocked()
+	deadline := s.deadlineUnixMs
+
+	notif := SessionUpdate{
+		SessionID:      s.sessionID,
+		MatchID:        upd.MatchID,
+		Version:        upd.Version,
+		FromEventSeq:   upd.FromEventSeq,
+		ToEventSeq:     upd.ToEventSeq,
+		Events:         append([]game.Event(nil), upd.Events...),
+		View:           upd.View,
+		ActiveActor:    nextActor,
+		DeadlineUnixMs: deadline,
+	}
+	subs := s.snapshotSubsLocked()
+	s.mu.Unlock()
+
+	for _, fn := range subs {
+		fn(notif)
+	}
 }
 
 func (s *LocalSession) SessionID() string {
@@ -439,8 +498,8 @@ func (s *LocalSession) SubmitCommand(cmd game.Command) (game.Update, bool, error
 		}
 	}
 
-	botNotifs := s.driveBotsLocked()
 	s.scheduleTimerLocked()
+	s.scheduleBotStepLocked()
 	deadline := s.deadlineUnixMs
 
 	notif := SessionUpdate{
@@ -454,19 +513,11 @@ func (s *LocalSession) SubmitCommand(cmd game.Command) (game.Update, bool, error
 		ActiveActor:    nextActor,
 		DeadlineUnixMs: deadline,
 	}
-	for i := range botNotifs {
-		botNotifs[i].DeadlineUnixMs = deadline
-	}
 	subs := s.snapshotSubsLocked()
 	s.mu.Unlock()
 
 	for _, fn := range subs {
 		fn(notif)
-	}
-	for _, bn := range botNotifs {
-		for _, fn := range subs {
-			fn(bn)
-		}
 	}
 	return upd, false, nil
 }

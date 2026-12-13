@@ -89,6 +89,7 @@ export interface SessionView {
     "view"?: game$0.GameView | null;
     "events"?: game$0.Event[] | null;
     "avatarMap"?: { [_ in string]?: string } | null;
+    "botPlayerIds"?: game$0.PlayerID[] | null;
     "lobby"?: protocol$0.LobbyView | null;
     "deadlineUnixMs"?: number;
 }

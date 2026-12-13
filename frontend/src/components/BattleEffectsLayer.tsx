@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EventType, type Event } from '../../bindings/additiongame/internal/game/models';
 import { digitAssetUrl, effectArt } from '../assets/registry';
 import { useGameStore } from '../stores/gameStore';
@@ -25,6 +25,15 @@ interface SwapFX {
   aY: number;
   bX: number;
   bY: number;
+}
+
+interface AttackBeamFX {
+  id: string;
+  srcX: number;
+  srcY: number;
+  dstX: number;
+  dstY: number;
+  ignoreShield: boolean;
 }
 
 interface FloatingTextFX {
@@ -55,8 +64,27 @@ export function BattleEffectsLayer() {
 
   const [collisions, setCollisions] = useState<CollisionFX[]>([]);
   const [swaps, setSwaps] = useState<SwapFX[]>([]);
+  const [beams, setBeams] = useState<AttackBeamFX[]>([]);
   const [floats, setFloats] = useState<FloatingTextFX[]>([]);
   const [banner, setBanner] = useState<EffectBannerFX | null>(null);
+
+  const activeTimersRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    const timers = activeTimersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
+
+  const scheduleCleanup = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      activeTimersRef.current.delete(id);
+      fn();
+    }, ms);
+    activeTimersRef.current.add(id);
+  };
 
   const speedScale =
     settings.reducedMotion || settings.animationSpeed === 'off'
@@ -70,9 +98,9 @@ export function BattleEffectsLayer() {
       return;
     }
 
-    const timers: number[] = [];
     const newCollisions: CollisionFX[] = [];
     const newSwaps: SwapFX[] = [];
+    const newBeams: AttackBeamFX[] = [];
     const newFloats: FloatingTextFX[] = [];
     let newBanner: EffectBannerFX | null = null;
 
@@ -119,6 +147,23 @@ export function BattleEffectsLayer() {
               aY: posA.y,
               bX: posB.x,
               bY: posB.y,
+            });
+          }
+        }
+      } else if (ev.type === EventType.EventDamageResolved) {
+        const srcId = String(p.sourceActorId ?? ev.actorId ?? '');
+        const dstId = String(p.target?.playerId ?? '');
+        if (srcId && dstId) {
+          const srcPos = centerOfSelector(`[data-testid="seat-${srcId}"]`);
+          const dstPos = centerOfSelector(`[data-testid="seat-${dstId}"]`);
+          if (srcPos && dstPos) {
+            newBeams.push({
+              id: uid,
+              srcX: srcPos.x,
+              srcY: srcPos.y,
+              dstX: dstPos.x,
+              dstY: dstPos.y,
+              ignoreShield: Boolean(p.ignoreShield),
             });
           }
         }
@@ -178,48 +223,44 @@ export function BattleEffectsLayer() {
     }
 
     if (newCollisions.length > 0) {
+      const ids = new Set(newCollisions.map((c) => c.id));
       setCollisions((prev) => [...prev, ...newCollisions]);
-      timers.push(
-        window.setTimeout(() => {
-          const ids = new Set(newCollisions.map((c) => c.id));
-          setCollisions((prev) => prev.filter((c) => !ids.has(c.id)));
-        }, Math.round(520 * speedScale)),
-      );
+      scheduleCleanup(() => {
+        setCollisions((prev) => prev.filter((c) => !ids.has(c.id)));
+      }, Math.round(560 * speedScale));
     }
 
     if (newSwaps.length > 0) {
+      const ids = new Set(newSwaps.map((s) => s.id));
       setSwaps((prev) => [...prev, ...newSwaps]);
-      timers.push(
-        window.setTimeout(() => {
-          const ids = new Set(newSwaps.map((s) => s.id));
-          setSwaps((prev) => prev.filter((s) => !ids.has(s.id)));
-        }, Math.round(560 * speedScale)),
-      );
+      scheduleCleanup(() => {
+        setSwaps((prev) => prev.filter((s) => !ids.has(s.id)));
+      }, Math.round(580 * speedScale));
+    }
+
+    if (newBeams.length > 0) {
+      const ids = new Set(newBeams.map((b) => b.id));
+      setBeams((prev) => [...prev, ...newBeams]);
+      scheduleCleanup(() => {
+        setBeams((prev) => prev.filter((b) => !ids.has(b.id)));
+      }, Math.round(460 * speedScale));
     }
 
     if (newFloats.length > 0) {
+      const ids = new Set(newFloats.map((f) => f.id));
       setFloats((prev) => [...prev, ...newFloats]);
-      timers.push(
-        window.setTimeout(() => {
-          const ids = new Set(newFloats.map((f) => f.id));
-          setFloats((prev) => prev.filter((f) => !ids.has(f.id)));
-        }, Math.round(920 * speedScale)),
-      );
+      scheduleCleanup(() => {
+        setFloats((prev) => prev.filter((f) => !ids.has(f.id)));
+      }, Math.round(960 * speedScale));
     }
 
     if (newBanner) {
       const b = newBanner;
       setBanner(b);
-      timers.push(
-        window.setTimeout(() => {
-          setBanner((cur) => (cur?.id === b.id ? null : cur));
-        }, Math.round(1150 * speedScale)),
-      );
+      scheduleCleanup(() => {
+        setBanner((cur) => (cur?.id === b.id ? null : cur));
+      }, Math.round(1150 * speedScale));
     }
-
-    return () => {
-      timers.forEach((t) => window.clearTimeout(t));
-    };
   }, [fxSeq, latestBatchEvents, speedScale]);
 
   if (speedScale === 0) return null;
@@ -235,14 +276,13 @@ export function BattleEffectsLayer() {
         overflow: 'hidden',
       }}
     >
-      {/* Card-to-Card Touch Collision FX */}
+      {/* Card-to-Card Touch Collision FX (works for both player and opponent/AI) */}
       <AnimatePresence>
         {collisions.map((c) => {
           const dUrl = digitAssetUrl(c.digit);
-          const dur = 0.44 * speedScale;
+          const dur = 0.48 * speedScale;
           return (
             <div key={c.id}>
-              {/* Flying card lunging from source -> target -> bouncing back */}
               <motion.div
                 initial={{ x: c.srcX - 32, y: c.srcY - 44, scale: 1, rotate: 0, opacity: 0.96 }}
                 animate={{
@@ -275,11 +315,10 @@ export function BattleEffectsLayer() {
                 )}
               </motion.div>
 
-              {/* Golden impact shockwave ring at target card */}
               <motion.div
                 initial={{ x: c.dstX - 40, y: c.dstY - 40, scale: 0.25, opacity: 0 }}
                 animate={{ scale: [0.25, 1.45, 1.85], opacity: [0, 0.95, 0] }}
-                transition={{ duration: 0.34 * speedScale, delay: 0.16 * speedScale, ease: 'easeOut' }}
+                transition={{ duration: 0.36 * speedScale, delay: 0.16 * speedScale, ease: 'easeOut' }}
                 style={{
                   position: 'fixed',
                   top: 0,
@@ -289,6 +328,48 @@ export function BattleEffectsLayer() {
                   borderRadius: '50%',
                   border: '3px solid #f5d68e',
                   boxShadow: '0 0 24px rgba(245, 214, 142, 0.85), inset 0 0 14px rgba(245, 214, 142, 0.5)',
+                }}
+              />
+            </div>
+          );
+        })}
+      </AnimatePresence>
+
+      {/* Attack Projectile & Impact Ring (Player & Opponent/AI attacks) */}
+      <AnimatePresence>
+        {beams.map((b) => {
+          const color = b.ignoreShield ? '#c084fc' : '#f87171';
+          const dur = 0.34 * speedScale;
+          return (
+            <div key={b.id}>
+              <motion.div
+                initial={{ x: b.srcX - 10, y: b.srcY - 10, scale: 0.8, opacity: 1 }}
+                animate={{ x: b.dstX - 10, y: b.dstY - 10, scale: [0.8, 1.35, 0.5], opacity: [1, 1, 0] }}
+                transition={{ duration: dur, ease: 'easeIn' }}
+                style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  width: 20,
+                  height: 20,
+                  borderRadius: '50%',
+                  background: color,
+                  boxShadow: `0 0 20px ${color}, 0 0 36px ${color}`,
+                }}
+              />
+              <motion.div
+                initial={{ x: b.dstX - 36, y: b.dstY - 36, scale: 0.3, opacity: 0 }}
+                animate={{ scale: [0.3, 1.4, 1.7], opacity: [0, 0.95, 0] }}
+                transition={{ duration: 0.3 * speedScale, delay: 0.18 * speedScale, ease: 'easeOut' }}
+                style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  width: 72,
+                  height: 72,
+                  borderRadius: '50%',
+                  border: `3px solid ${color}`,
+                  boxShadow: `0 0 22px ${color}`,
                 }}
               />
             </div>

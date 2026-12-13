@@ -60,6 +60,7 @@ type SessionView struct {
 	View           *game.GameView      `json:"view,omitempty"`
 	Events         []game.Event        `json:"events,omitempty"`
 	AvatarMap      map[string]string   `json:"avatarMap,omitempty"`
+	BotPlayerIDs   []game.PlayerID     `json:"botPlayerIds,omitempty"`
 	Lobby          *protocol.LobbyView `json:"lobby,omitempty"`
 	DeadlineUnixMs int64               `json:"deadlineUnixMs,omitempty"`
 }
@@ -221,6 +222,7 @@ func (s *GameService) StartLocal(req StartLocalRequest) (SessionView, error) {
 		View:           &view,
 		Events:         ls.Events(),
 		AvatarMap:      cloneStringMap(avatarMap),
+		BotPlayerIDs:   ls.BotIDs(),
 		DeadlineUnixMs: ls.DeadlineUnixMs(),
 	}, nil
 }
@@ -338,6 +340,7 @@ func (s *GameService) GetSession() (SessionView, error) {
 			View:           &view,
 			Events:         s.local.Events(),
 			AvatarMap:      cloneStringMap(s.avatarMap),
+			BotPlayerIDs:   s.local.BotIDs(),
 			DeadlineUnixMs: s.local.DeadlineUnixMs(),
 		}, nil
 	}

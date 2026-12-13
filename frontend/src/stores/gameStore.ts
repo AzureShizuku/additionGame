@@ -39,6 +39,7 @@ interface GameStateStore {
   fxSeq: number;
   deadlineUnixMs: number;
   avatarMap: Record<string, string>;
+  botPlayerIds: PlayerID[];
   lastVersion: number;
   lastEventSeq: number;
   submitting: boolean;
@@ -73,6 +74,7 @@ export const useGameStore = create<GameStateStore>((set, get) => ({
   fxSeq: 0,
   deadlineUnixMs: 0,
   avatarMap: {},
+  botPlayerIds: [],
   lastVersion: -1,
   lastEventSeq: 0,
   submitting: false,
@@ -169,6 +171,7 @@ export const useGameStore = create<GameStateStore>((set, get) => ({
         fxSeq: 0,
         deadlineUnixMs: sv.deadlineUnixMs ?? 0,
         avatarMap,
+        botPlayerIds: sv.botPlayerIds ?? [],
         lastVersion: sv.view.version,
         lastEventSeq: lastSeq,
         submitting: false,
@@ -270,6 +273,7 @@ export const useGameStore = create<GameStateStore>((set, get) => ({
         view: sv.view,
         events,
         deadlineUnixMs: sv.deadlineUnixMs ?? 0,
+        botPlayerIds: sv.botPlayerIds ?? [],
         lastVersion: sv.view.version,
         lastEventSeq: lastSeq,
         errorBanner: null,
@@ -338,6 +342,7 @@ export const useGameStore = create<GameStateStore>((set, get) => ({
         fxSeq: 0,
         deadlineUnixMs: 0,
         avatarMap: {},
+        botPlayerIds: [],
         lastVersion: -1,
         lastEventSeq: 0,
         submitting: false,
