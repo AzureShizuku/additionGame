@@ -1,10 +1,12 @@
 package desktop
 
 import (
+	"path/filepath"
 	"testing"
 
 	"additiongame/internal/game"
 	"additiongame/internal/session"
+	"additiongame/internal/storage"
 )
 
 func TestGameService_LocalMatchLifecycle(t *testing.T) {
@@ -64,4 +66,29 @@ func TestGameService_LocalMatchLifecycle(t *testing.T) {
 	if err != nil || after.Active {
 		t.Fatalf("expected inactive session after LeaveSession, got %+v err=%v", after, err)
 	}
+}
+
+func TestGameService_StartLocalBotFirstNoDeadlock(t *testing.T) {
+	st, err := storage.Open(filepath.Join(t.TempDir(), "game.db"))
+	if err != nil {
+		t.Fatalf("storage.Open failed: %v", err)
+	}
+	defer st.Close()
+
+	svc := NewGameService(func(eventName string, data any) {})
+	svc.SetStore(st)
+
+	// Bot goes first (seat 0) -> must return immediately with zero deadlock.
+	sv, err := svc.StartLocal(StartLocalRequest{
+		Players: []LocalPlayerInput{
+			{Name: "AI-1", AvatarKey: "avatar_1", IsBot: true, BotDifficulty: "normal"},
+			{Name: "玩家", AvatarKey: "avatar_2", IsBot: false},
+		},
+		Seed:          123,
+		KeepSeatOrder: true,
+	})
+	if err != nil || !sv.Active || len(sv.BotPlayerIDs) != 1 {
+		t.Fatalf("StartLocal with bot first failed: %+v err=%v", sv, err)
+	}
+	_ = svc.LeaveSession()
 }

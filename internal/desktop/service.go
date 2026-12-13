@@ -136,12 +136,14 @@ func (s *GameService) StartLocal(req StartLocalRequest) (SessionView, error) {
 	}
 
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.teardownLocked()
 
 	s.seq++
-	sessionID := fmt.Sprintf("local-%d", s.seq)
-	matchID := fmt.Sprintf("match-%d", s.seq)
+	nowMs := time.Now().UnixMilli()
+	sessionID := fmt.Sprintf("local-%d-%d", nowMs, s.seq)
+	matchID := fmt.Sprintf("match-%d-%d", nowMs, s.seq)
+	st := s.store
+	s.mu.Unlock()
 
 	seed := req.Seed
 	if seed == 0 {
@@ -192,16 +194,14 @@ func (s *GameService) StartLocal(req StartLocalRequest) (SessionView, error) {
 		return SessionView{}, err
 	}
 
-	s.local = ls
-	s.avatarMap = avatarMap
-	if s.store != nil {
-		st := s.store
+	if st != nil {
 		_ = st.CreateMatch("local", seed, ls.Snapshot(), ls.Events())
 		ls.SetRecorder(func(actor game.PlayerID, cmd game.Command, evs []game.Event, next game.GameState) {
 			_ = st.RecordTurn(actor, cmd, evs, next)
 		})
 	}
-	s.unsub = ls.Subscribe(func(upd session.SessionUpdate) {
+
+	unsub := ls.Subscribe(func(upd session.SessionUpdate) {
 		s.mu.Lock()
 		em := s.emitter
 		s.mu.Unlock()
@@ -209,6 +209,13 @@ func (s *GameService) StartLocal(req StartLocalRequest) (SessionView, error) {
 			em("game:update", upd)
 		}
 	})
+
+	s.mu.Lock()
+	s.local = ls
+	s.avatarMap = avatarMap
+	s.unsub = unsub
+	s.mu.Unlock()
+
 	if len(bots) > 0 {
 		ls.ConfigureBots(bots)
 	}
