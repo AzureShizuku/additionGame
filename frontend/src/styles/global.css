@@ -205,3 +205,36 @@ select:focus-visible {
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
 }
+
+@keyframes ag-urgent-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 rgba(248, 113, 113, 0);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(248, 113, 113, 0.7);
+  }
+}
+
+.countdown-urgent {
+  animation: ag-urgent-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes ag-card-flip-pop {
+  0% {
+    transform: perspective(500px) rotateY(90deg) scale(1.14);
+    filter: brightness(1.4);
+  }
+  65% {
+    transform: perspective(500px) rotateY(-8deg) scale(1.06);
+    filter: brightness(1.15);
+  }
+  100% {
+    transform: perspective(500px) rotateY(0deg) scale(1);
+    filter: brightness(1);
+  }
+}
+
+.card-digit-flip {
+  animation: ag-card-flip-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+

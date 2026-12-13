@@ -53,14 +53,15 @@ type OnlineRoomResult struct {
 
 // SessionView is returned by StartLocal and GetSession for initial load & resync.
 type SessionView struct {
-	Active        bool                 `json:"active"`
-	SessionID     string               `json:"sessionId,omitempty"`
-	Mode          string               `json:"mode,omitempty"` // "local" | "remote"
-	ActiveActorID game.PlayerID        `json:"activeActorId,omitempty"`
-	View          *game.GameView       `json:"view,omitempty"`
-	Events        []game.Event         `json:"events,omitempty"`
-	AvatarMap     map[string]string    `json:"avatarMap,omitempty"`
-	Lobby         *protocol.LobbyView  `json:"lobby,omitempty"`
+	Active         bool                `json:"active"`
+	SessionID      string              `json:"sessionId,omitempty"`
+	Mode           string              `json:"mode,omitempty"` // "local" | "remote"
+	ActiveActorID  game.PlayerID       `json:"activeActorId,omitempty"`
+	View           *game.GameView      `json:"view,omitempty"`
+	Events         []game.Event        `json:"events,omitempty"`
+	AvatarMap      map[string]string   `json:"avatarMap,omitempty"`
+	Lobby          *protocol.LobbyView `json:"lobby,omitempty"`
+	DeadlineUnixMs int64               `json:"deadlineUnixMs,omitempty"`
 }
 
 // PreviewRequest requests a read-only touch preview from the authoritative engine.
@@ -116,7 +117,10 @@ func (s *GameService) teardownLocked() {
 		s.unsub()
 		s.unsub = nil
 	}
-	s.local = nil
+	if s.local != nil {
+		s.local.Close()
+		s.local = nil
+	}
 	if s.remote != nil {
 		s.remote.Close()
 		s.remote = nil
@@ -210,13 +214,14 @@ func (s *GameService) StartLocal(req StartLocalRequest) (SessionView, error) {
 
 	view := ls.View()
 	return SessionView{
-		Active:        true,
-		SessionID:     ls.SessionID(),
-		Mode:          "local",
-		ActiveActorID: ls.ActiveActorID(),
-		View:          &view,
-		Events:        ls.Events(),
-		AvatarMap:     cloneStringMap(avatarMap),
+		Active:         true,
+		SessionID:      ls.SessionID(),
+		Mode:           "local",
+		ActiveActorID:  ls.ActiveActorID(),
+		View:           &view,
+		Events:         ls.Events(),
+		AvatarMap:      cloneStringMap(avatarMap),
+		DeadlineUnixMs: ls.DeadlineUnixMs(),
 	}, nil
 }
 
@@ -326,13 +331,14 @@ func (s *GameService) GetSession() (SessionView, error) {
 	if s.local != nil {
 		view := s.local.View()
 		return SessionView{
-			Active:        true,
-			SessionID:     s.local.SessionID(),
-			Mode:          "local",
-			ActiveActorID: s.local.ActiveActorID(),
-			View:          &view,
-			Events:        s.local.Events(),
-			AvatarMap:     cloneStringMap(s.avatarMap),
+			Active:         true,
+			SessionID:      s.local.SessionID(),
+			Mode:           "local",
+			ActiveActorID:  s.local.ActiveActorID(),
+			View:           &view,
+			Events:         s.local.Events(),
+			AvatarMap:      cloneStringMap(s.avatarMap),
+			DeadlineUnixMs: s.local.DeadlineUnixMs(),
 		}, nil
 	}
 	if s.remote != nil {

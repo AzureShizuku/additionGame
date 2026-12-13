@@ -377,30 +377,36 @@ export function PlayerSeat({
                   opacity: 1,
                 }}
               >
-                {dUrl ? (
-                  <img
-                    src={dUrl}
-                    alt={`数字 ${counter.value}`}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'contain',
-                      borderRadius: 7,
-                      display: 'block',
-                    }}
-                  />
-                ) : (
-                  <span
-                    style={{
-                      fontFamily: 'var(--ag-font-mono)',
-                      fontSize: 30,
-                      fontWeight: 800,
-                      color: 'var(--ag-gold-bright)',
-                    }}
-                  >
-                    {counter.value}
-                  </span>
-                )}
+                <div
+                  key={`${counter.index}-${counter.value}`}
+                  className="card-digit-flip"
+                  style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  {dUrl ? (
+                    <img
+                      src={dUrl}
+                      alt={`数字 ${counter.value}`}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'contain',
+                        borderRadius: 7,
+                        display: 'block',
+                      }}
+                    />
+                  ) : (
+                    <span
+                      style={{
+                        fontFamily: 'var(--ag-font-mono)',
+                        fontSize: 30,
+                        fontWeight: 800,
+                        color: 'var(--ag-gold-bright)',
+                      }}
+                    >
+                      {counter.value}
+                    </span>
+                  )}
+                </div>
                 {(canBeTouchDst || canBeSwapDst) && (
                   <span
                     style={{

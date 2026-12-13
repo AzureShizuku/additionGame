@@ -6,9 +6,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"time"
 
 	"additiongame/internal/bot"
 	"additiongame/internal/game"
+)
+
+const (
+	DefaultTurnTimeout   = 30 * time.Second
+	DefaultRescueTimeout = 15 * time.Second
 )
 
 // ErrCommandIDConflict is returned when the same (actorId, commandId) is reused with a different payload.
@@ -16,14 +22,15 @@ const ErrCommandIDConflict game.ErrorCode = "COMMAND_ID_CONFLICT"
 
 // SessionUpdate is emitted to subscribers (such as Wails GameService) on every accepted command.
 type SessionUpdate struct {
-	SessionID    string           `json:"sessionId"`
-	MatchID      string           `json:"matchId"`
-	Version      uint64           `json:"version"`
-	FromEventSeq uint64           `json:"fromEventSeq"`
-	ToEventSeq   uint64           `json:"toEventSeq"`
-	Events       []game.Event     `json:"events"`
-	View         game.GameView    `json:"view"`
-	ActiveActor  game.PlayerID    `json:"activeActorId"`
+	SessionID      string        `json:"sessionId"`
+	MatchID        string        `json:"matchId"`
+	Version        uint64        `json:"version"`
+	FromEventSeq   uint64        `json:"fromEventSeq"`
+	ToEventSeq     uint64        `json:"toEventSeq"`
+	Events         []game.Event  `json:"events"`
+	View           game.GameView `json:"view"`
+	ActiveActor    game.PlayerID `json:"activeActorId"`
+	DeadlineUnixMs int64         `json:"deadlineUnixMs,omitempty"`
 }
 
 type idemKey struct {
@@ -41,16 +48,22 @@ type idemRecord struct {
 type TurnRecorder func(actor game.PlayerID, cmd game.Command, events []game.Event, nextState game.GameState)
 
 type LocalSession struct {
-	mu          sync.Mutex
-	sessionID   string
-	engine      *game.Engine
-	events      []game.Event
-	idempotency map[idemKey]idemRecord
-	nextSubID   int
-	subscribers map[int]func(SessionUpdate)
-	bots        map[game.PlayerID]bot.Difficulty
-	botRNG      game.RNGState
-	recorder    TurnRecorder
+	mu             sync.Mutex
+	sessionID      string
+	engine         *game.Engine
+	events         []game.Event
+	idempotency    map[idemKey]idemRecord
+	nextSubID      int
+	subscribers    map[int]func(SessionUpdate)
+	bots           map[game.PlayerID]bot.Difficulty
+	botRNG         game.RNGState
+	recorder       TurnRecorder
+	turnTimeout    time.Duration
+	rescueTimeout  time.Duration
+	timerGen       uint64
+	activeTimer    *time.Timer
+	deadlineUnixMs int64
+	closed         bool
 }
 
 // NewLocalSession initializes a local hotseat session with the given MatchConfig and deterministic seed.
@@ -60,15 +73,144 @@ func NewLocalSession(sessionID string, cfg game.MatchConfig, seed uint64) (*Loca
 		return nil, err
 	}
 	initEvents := eng.InitEvents()
-	return &LocalSession{
-		sessionID:   sessionID,
-		engine:      eng,
-		events:      initEvents,
-		idempotency: make(map[idemKey]idemRecord),
-		subscribers: make(map[int]func(SessionUpdate)),
-		bots:        make(map[game.PlayerID]bot.Difficulty),
-		botRNG:      game.RNGState{Seed: seed ^ 0x13579, State: seed ^ 0x13579, Algorithm: "splitmix64-v1"},
-	}, nil
+	s := &LocalSession{
+		sessionID:     sessionID,
+		engine:        eng,
+		events:        initEvents,
+		idempotency:   make(map[idemKey]idemRecord),
+		subscribers:   make(map[int]func(SessionUpdate)),
+		bots:          make(map[game.PlayerID]bot.Difficulty),
+		botRNG:        game.RNGState{Seed: seed ^ 0x13579, State: seed ^ 0x13579, Algorithm: "splitmix64-v1"},
+		turnTimeout:   DefaultTurnTimeout,
+		rescueTimeout: DefaultRescueTimeout,
+	}
+	s.scheduleTimerLocked()
+	return s, nil
+}
+
+// Close stops any active countdown timer and marks the session closed.
+func (s *LocalSession) Close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.closed = true
+	s.stopTimerLocked()
+}
+
+// SetTimeouts configures per-turn and rescue countdown durations (0 disables timers).
+func (s *LocalSession) SetTimeouts(turnTimeout, rescueTimeout time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.turnTimeout = turnTimeout
+	s.rescueTimeout = rescueTimeout
+	s.scheduleTimerLocked()
+}
+
+// DeadlineUnixMs returns the current input deadline in Unix milliseconds (0 if none).
+func (s *LocalSession) DeadlineUnixMs() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.deadlineUnixMs
+}
+
+func (s *LocalSession) stopTimerLocked() {
+	if s.activeTimer != nil {
+		s.activeTimer.Stop()
+		s.activeTimer = nil
+	}
+	s.deadlineUnixMs = 0
+}
+
+func (s *LocalSession) scheduleTimerLocked() {
+	s.stopTimerLocked()
+	if s.closed || s.engine == nil {
+		return
+	}
+	snap := s.engine.Snapshot()
+	if snap.Status != game.MatchRunning {
+		return
+	}
+	dur := s.turnTimeout
+	reqID := ""
+	if snap.Pending != nil {
+		reqID = snap.Pending.RequestID
+		if snap.Pending.Kind == game.PendingRescue {
+			dur = s.rescueTimeout
+		}
+	}
+	if dur <= 0 {
+		return
+	}
+	s.timerGen++
+	gen := s.timerGen
+	matchID := snap.MatchID
+	version := snap.Version
+	s.deadlineUnixMs = time.Now().Add(dur).UnixMilli()
+	s.activeTimer = time.AfterFunc(dur, func() {
+		s.handleTimeout(matchID, version, reqID, gen)
+	})
+}
+
+func (s *LocalSession) handleTimeout(matchID string, version uint64, reqID string, gen uint64) {
+	s.mu.Lock()
+	if s.closed || s.engine == nil || gen != s.timerGen {
+		s.mu.Unlock()
+		return
+	}
+	snap := s.engine.Snapshot()
+	if snap.Status != game.MatchRunning || snap.MatchID != matchID || snap.Version != version {
+		s.mu.Unlock()
+		return
+	}
+	if snap.Pending != nil && snap.Pending.RequestID != reqID {
+		s.mu.Unlock()
+		return
+	}
+	actor := s.activeActorLocked()
+	view := s.engine.ViewFor(actor)
+	cmd, err := bot.ChooseTimeoutFallback(view, actor, fmt.Sprintf("local-timeout-%d-%d", version, gen))
+	if err != nil {
+		s.mu.Unlock()
+		return
+	}
+	upd, err := s.engine.Apply(actor, cmd)
+	if err != nil {
+		s.mu.Unlock()
+		return
+	}
+	nextActor := s.activeActorLocked()
+	upd.View = s.engine.ViewFor(nextActor)
+	s.events = append(s.events, upd.Events...)
+	if s.recorder != nil {
+		s.recorder(actor, cmd, upd.Events, s.engine.Snapshot())
+	}
+	botNotifs := s.driveBotsLocked()
+	s.scheduleTimerLocked()
+	deadline := s.deadlineUnixMs
+	notif := SessionUpdate{
+		SessionID:      s.sessionID,
+		MatchID:        upd.MatchID,
+		Version:        upd.Version,
+		FromEventSeq:   upd.FromEventSeq,
+		ToEventSeq:     upd.ToEventSeq,
+		Events:         append([]game.Event(nil), upd.Events...),
+		View:           upd.View,
+		ActiveActor:    nextActor,
+		DeadlineUnixMs: deadline,
+	}
+	for i := range botNotifs {
+		botNotifs[i].DeadlineUnixMs = deadline
+	}
+	subs := s.snapshotSubsLocked()
+	s.mu.Unlock()
+
+	for _, fn := range subs {
+		fn(notif)
+	}
+	for _, bn := range botNotifs {
+		for _, fn := range subs {
+			fn(bn)
+		}
+	}
 }
 
 // SetRecorder attaches an optional persistence recorder invoked after every accepted command.
@@ -86,6 +228,11 @@ func (s *LocalSession) ConfigureBots(bots map[game.PlayerID]bot.Difficulty) {
 		s.bots[k] = v
 	}
 	notifs := s.driveBotsLocked()
+	s.scheduleTimerLocked()
+	deadline := s.deadlineUnixMs
+	for i := range notifs {
+		notifs[i].DeadlineUnixMs = deadline
+	}
 	subs := s.snapshotSubsLocked()
 	s.mu.Unlock()
 
@@ -292,18 +439,25 @@ func (s *LocalSession) SubmitCommand(cmd game.Command) (game.Update, bool, error
 		}
 	}
 
+	botNotifs := s.driveBotsLocked()
+	s.scheduleTimerLocked()
+	deadline := s.deadlineUnixMs
+
 	notif := SessionUpdate{
-		SessionID:    s.sessionID,
-		MatchID:      upd.MatchID,
-		Version:      upd.Version,
-		FromEventSeq: upd.FromEventSeq,
-		ToEventSeq:   upd.ToEventSeq,
-		Events:       append([]game.Event(nil), upd.Events...),
-		View:         upd.View,
-		ActiveActor:  nextActor,
+		SessionID:      s.sessionID,
+		MatchID:        upd.MatchID,
+		Version:        upd.Version,
+		FromEventSeq:   upd.FromEventSeq,
+		ToEventSeq:     upd.ToEventSeq,
+		Events:         append([]game.Event(nil), upd.Events...),
+		View:           upd.View,
+		ActiveActor:    nextActor,
+		DeadlineUnixMs: deadline,
+	}
+	for i := range botNotifs {
+		botNotifs[i].DeadlineUnixMs = deadline
 	}
 	subs := s.snapshotSubsLocked()
-	botNotifs := s.driveBotsLocked()
 	s.mu.Unlock()
 
 	for _, fn := range subs {

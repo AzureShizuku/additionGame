@@ -8,6 +8,8 @@ import {
   type PlayerView,
 } from '../../bindings/additiongame/internal/game/models';
 import { assetUrl, digitAssetUrl, effectArt } from '../assets/registry';
+import { BattleEffectsLayer } from '../components/BattleEffectsLayer';
+import { CountdownBadge } from '../components/CountdownBadge';
 import { PlayerSeat } from '../components/PlayerSeat';
 import { RescueModal } from '../components/RescueModal';
 import { ResultModal } from '../components/ResultModal';
@@ -26,6 +28,7 @@ export function BattleScene() {
     view,
     activeActorId,
     events,
+    deadlineUnixMs,
     avatarMap,
     submitting,
     errorBanner,
@@ -299,7 +302,13 @@ export function BattleScene() {
           })}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {view.status === MatchStatus.MatchRunning && deadlineUnixMs > 0 && (
+            <CountdownBadge
+              deadlineUnixMs={deadlineUnixMs}
+              totalSeconds={pending?.kind === PendingKind.PendingRescue ? 15 : 30}
+            />
+          )}
           <button type="button" className="btn-navy" style={{ padding: '6px 12px' }} onClick={() => setShowRules(true)}>
             规则手册
           </button>
@@ -740,6 +749,7 @@ export function BattleScene() {
         <RescueModal
           view={view}
           pending={pending}
+          deadlineUnixMs={deadlineUnixMs}
           submitting={submitting}
           onUseWine={(wineId) =>
             void submitCommand({
@@ -765,6 +775,9 @@ export function BattleScene() {
           onBackHome={() => void leaveSession()}
         />
       )}
+
+      {/* NON-BLOCKING CARD COLLISION & COMBAT FX OVERLAY */}
+      <BattleEffectsLayer />
     </div>
   );
 }

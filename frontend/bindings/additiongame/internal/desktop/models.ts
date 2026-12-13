@@ -90,6 +90,7 @@ export interface SessionView {
     "events"?: game$0.Event[] | null;
     "avatarMap"?: { [_ in string]?: string } | null;
     "lobby"?: protocol$0.LobbyView | null;
+    "deadlineUnixMs"?: number;
 }
 
 /**

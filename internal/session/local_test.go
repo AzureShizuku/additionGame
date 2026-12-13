@@ -2,6 +2,7 @@ package session
 
 import (
 	"testing"
+	"time"
 
 	"additiongame/internal/game"
 )
@@ -65,5 +66,40 @@ func TestLocalSession_IdempotencyAndNotifications(t *testing.T) {
 	}
 	if _, _, err := sess.SubmitCommand(conflictCmd); game.ErrorCodeOf(err) != ErrCommandIDConflict {
 		t.Fatalf("expected COMMAND_ID_CONFLICT, got %v", err)
+	}
+	sess.Close()
+}
+
+func TestLocalSession_TimeoutAutoAdvances(t *testing.T) {
+	sess, err := NewLocalSession("sess-to", game.MatchConfig{
+		MatchID:       "m-timeout",
+		KeepSeatOrder: true,
+		Players: []game.PlayerConfig{
+			{ID: "p1", Name: "P1"},
+			{ID: "p2", Name: "P2"},
+		},
+	}, 42)
+	if err != nil {
+		t.Fatalf("NewLocalSession failed: %v", err)
+	}
+	defer sess.Close()
+
+	gotUpdate := make(chan SessionUpdate, 4)
+	sess.Subscribe(func(u SessionUpdate) {
+		gotUpdate <- u
+	})
+
+	sess.SetTimeouts(60*time.Millisecond, 60*time.Millisecond)
+	if sess.DeadlineUnixMs() == 0 {
+		t.Fatalf("expected non-zero deadlineUnixMs")
+	}
+
+	select {
+	case upd := <-gotUpdate:
+		if upd.Version < 1 || upd.DeadlineUnixMs == 0 {
+			t.Fatalf("expected timeout update with version >= 1 and next deadline, got %+v", upd)
+		}
+	case <-time.After(1 * time.Second):
+		t.Fatalf("timed out waiting for LocalSession automatic timeout action")
 	}
 }

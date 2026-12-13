@@ -340,14 +340,15 @@ func (r *RemoteSession) handleIncoming(data []byte) {
 					toSeq = sp.Events[len(sp.Events)-1].Seq
 				}
 				r.callbacks.OnGameUpdate(SessionUpdate{
-					SessionID:    r.sessionID,
-					MatchID:      sp.MatchID,
-					Version:      sp.Version,
-					FromEventSeq: fromSeq,
-					ToEventSeq:   toSeq,
-					Events:       sp.Events,
-					View:         v,
-					ActiveActor:  r.playerID,
+					SessionID:      r.sessionID,
+					MatchID:        sp.MatchID,
+					Version:        sp.Version,
+					FromEventSeq:   fromSeq,
+					ToEventSeq:     toSeq,
+					Events:         sp.Events,
+					View:           v,
+					ActiveActor:    r.playerID,
+					DeadlineUnixMs: sp.DeadlineUnixMs,
 				})
 			}
 		}
@@ -361,14 +362,15 @@ func (r *RemoteSession) handleIncoming(data []byte) {
 			r.mu.Unlock()
 			if r.callbacks.OnGameUpdate != nil {
 				r.callbacks.OnGameUpdate(SessionUpdate{
-					SessionID:    r.sessionID,
-					MatchID:      up.MatchID,
-					Version:      up.Version,
-					FromEventSeq: up.FromEventSeq,
-					ToEventSeq:   up.ToEventSeq,
-					Events:       up.Events,
-					View:         v,
-					ActiveActor:  r.playerID,
+					SessionID:      r.sessionID,
+					MatchID:        up.MatchID,
+					Version:        up.Version,
+					FromEventSeq:   up.FromEventSeq,
+					ToEventSeq:     up.ToEventSeq,
+					Events:         up.Events,
+					View:           v,
+					ActiveActor:    r.playerID,
+					DeadlineUnixMs: up.DeadlineUnixMs,
 				})
 			}
 		}

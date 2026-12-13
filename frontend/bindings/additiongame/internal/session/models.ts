@@ -28,4 +28,5 @@ export interface SessionUpdate {
     "events": game$0.Event[] | null;
     "view": game$0.GameView;
     "activeActorId": game$0.PlayerID;
+    "deadlineUnixMs"?: number;
 }

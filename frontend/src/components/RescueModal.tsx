@@ -4,16 +4,18 @@ import {
   type PendingAction,
 } from '../../bindings/additiongame/internal/game/models';
 import { assetUrl } from '../assets/registry';
+import { CountdownBadge } from './CountdownBadge';
 
 interface RescueModalProps {
   view: GameView;
   pending: PendingAction;
+  deadlineUnixMs: number;
   submitting: boolean;
   onUseWine: (wineId: string) => void;
   onPass: () => void;
 }
 
-export function RescueModal({ view, pending, submitting, onUseWine, onPass }: RescueModalProps) {
+export function RescueModal({ view, pending, deadlineUnixMs, submitting, onUseWine, onPass }: RescueModalProps) {
   const dyingPlayer = view.players?.find((p) => p.id === pending.options.dyingPlayerId);
   const rescuer = view.players?.find((p) => p.id === pending.actorId);
   const wines = pending.options.availableWines ?? [];
@@ -45,18 +47,23 @@ export function RescueModal({ view, pending, submitting, onUseWine, onPass }: Re
               濒死救援窗口
             </h2>
           </div>
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              color: '#fecaca',
-              background: 'rgba(248, 113, 113, 0.22)',
-              padding: '3px 8px',
-              borderRadius: 999,
-            }}
-          >
-            必须响应
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {deadlineUnixMs > 0 && (
+              <CountdownBadge deadlineUnixMs={deadlineUnixMs} totalSeconds={15} label="救援" />
+            )}
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#fecaca',
+                background: 'rgba(248, 113, 113, 0.22)',
+                padding: '3px 8px',
+                borderRadius: 999,
+              }}
+            >
+              必须响应
+            </span>
+          </div>
         </div>
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

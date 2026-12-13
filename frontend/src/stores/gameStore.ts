@@ -35,6 +35,9 @@ interface GameStateStore {
   connection: ConnectionState | null;
   view: GameView | null;
   events: Event[];
+  latestBatchEvents: Event[];
+  fxSeq: number;
+  deadlineUnixMs: number;
   avatarMap: Record<string, string>;
   lastVersion: number;
   lastEventSeq: number;
@@ -66,6 +69,9 @@ export const useGameStore = create<GameStateStore>((set, get) => ({
   connection: null,
   view: null,
   events: [],
+  latestBatchEvents: [],
+  fxSeq: 0,
+  deadlineUnixMs: 0,
   avatarMap: {},
   lastVersion: -1,
   lastEventSeq: 0,
@@ -120,6 +126,9 @@ export const useGameStore = create<GameStateStore>((set, get) => ({
       view: upd.view,
       activeActorId: upd.activeActorId,
       events: nextEvents,
+      latestBatchEvents: incomingEvents,
+      fxSeq: state.fxSeq + 1,
+      deadlineUnixMs: upd.deadlineUnixMs ?? 0,
       lastVersion: upd.version,
       lastEventSeq: nextLastSeq,
       errorBanner: null,
@@ -156,6 +165,9 @@ export const useGameStore = create<GameStateStore>((set, get) => ({
         connection: null,
         view: sv.view,
         events,
+        latestBatchEvents: [],
+        fxSeq: 0,
+        deadlineUnixMs: sv.deadlineUnixMs ?? 0,
         avatarMap,
         lastVersion: sv.view.version,
         lastEventSeq: lastSeq,
@@ -257,6 +269,7 @@ export const useGameStore = create<GameStateStore>((set, get) => ({
         activeActorId: sv.activeActorId ?? sv.view.currentPlayerId,
         view: sv.view,
         events,
+        deadlineUnixMs: sv.deadlineUnixMs ?? 0,
         lastVersion: sv.view.version,
         lastEventSeq: lastSeq,
         errorBanner: null,
@@ -321,6 +334,9 @@ export const useGameStore = create<GameStateStore>((set, get) => ({
         connection: null,
         view: null,
         events: [],
+        latestBatchEvents: [],
+        fxSeq: 0,
+        deadlineUnixMs: 0,
         avatarMap: {},
         lastVersion: -1,
         lastEventSeq: 0,
