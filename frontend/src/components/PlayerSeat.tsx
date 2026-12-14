@@ -532,6 +532,7 @@ export function PlayerSeat({
                     <button
                       key={w.id}
                       type="button"
+                      className={canDrinkNow && !canTargetWine ? 'wine-usable-pulse' : undefined}
                       data-testid={`resource-wine-${w.id}`}
                       disabled={!canTargetWine && !canDrinkNow}
                       onClick={() => {
@@ -545,21 +546,21 @@ export function PlayerSeat({
                         canTargetWine
                           ? `点击指定摧毁酒 (${w.id})`
                           : canDrinkNow
-                            ? `点击饮酒回复 1 点体力 (${w.id})`
-                            : `储存的酒 #${wIdx + 1}（下个己方行动阶段起可主动饮用，随时可濒死救援）`
+                            ? `点击立即饮酒回复 1 点体力，不消耗碰触次数 (${w.id})`
+                            : `已储存的酒 #${wIdx + 1}（满血暂无需饮用，受伤后可随时在己方回合饮用或用于濒死救援）`
                       }
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 4,
-                        padding: '3px 7px',
+                        padding: canDrinkNow && !canTargetWine ? '4px 9px' : '3px 7px',
                         borderRadius: 6,
                         fontSize: 11,
-                        fontWeight: 700,
+                        fontWeight: 800,
                         background: isTargetSelected(wineRef)
                           ? 'rgba(229, 190, 120, 0.3)'
                           : canDrinkNow
-                            ? 'rgba(74, 222, 128, 0.25)'
+                            ? 'rgba(34, 197, 94, 0.34)'
                             : 'rgba(34, 197, 94, 0.14)',
                         border: `1.5px solid ${
                           isTargetSelected(wineRef)
@@ -567,22 +568,22 @@ export function PlayerSeat({
                             : canTargetWine
                               ? 'var(--ag-damage)'
                               : canDrinkNow
-                                ? 'var(--ag-heal)'
+                                ? '#4ade80'
                                 : 'rgba(74, 222, 128, 0.45)'
                         }`,
-                        color: '#bbf7d0',
+                        color: canDrinkNow ? '#ecfdf5' : '#bbf7d0',
                         opacity: 1,
                       }}
                     >
                       {wineIcon && (
-                        <img src={wineIcon} alt="酒" style={{ width: 14, height: 14, objectFit: 'contain' }} />
+                        <img src={wineIcon} alt="酒" style={{ width: 15, height: 15, objectFit: 'contain' }} />
                       )}
                       {isTargetSelected(wineRef)
                         ? '✓ 酒'
                         : canTargetWine
                           ? '攻酒'
                           : canDrinkNow
-                            ? '饮酒'
+                            ? '点我饮酒 +1'
                             : '酒'}
                     </button>
                   );

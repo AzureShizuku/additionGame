@@ -11,7 +11,7 @@ export interface RuleEntry {
 export const SINGLE_RULES: RuleEntry[] = [
   { id: 'single_4', digits: '4', name: '刀', summary: '选一个他方目标，造成 1 点伤害' },
   { id: 'single_5', digits: '5', name: '护盾', summary: '该计数器获得普通护盾（离开 5 清除）', assumption: 'A03：同计数器上限 1 个' },
-  { id: 'single_6', digits: '6', name: '酒', summary: '储存绑定酒（离开 6 清除；下个己方行动阶段起可主动回 1，随时可濒死救援）', assumption: 'A02/A07' },
+  { id: 'single_6', digits: '6', name: '酒', summary: '储存绑定酒（离开 6 清除；未满血时己方行动阶段可立即饮用回 1，随时可濒死救援）', assumption: 'A02/A07' },
   { id: 'single_7', digits: '7', name: '钻头', summary: '选一个他方目标，造成 1 点伤害' },
   { id: 'single_8', digits: '8', name: '手枪', summary: '选一个他方目标，造成 1 点伤害' },
   { id: 'single_9', digits: '9', name: '钩子', summary: '与一名他方角色交换一个计数器（交换得 5 获盾，不递归触发钩子/组合）', assumption: 'A06' },

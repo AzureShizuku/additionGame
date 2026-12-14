@@ -124,6 +124,42 @@ select:focus-visible {
   transform: translateY(-1px);
 }
 
+.btn-emerald {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: var(--ag-radius);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  color: #052e16;
+  background: linear-gradient(180deg, #86efac 0%, #4ade80 60%, #22c55e 100%);
+  border: 1px solid #bbf7d0;
+  box-shadow: 0 4px 16px rgba(74, 222, 128, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+
+.btn-emerald:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 22px rgba(74, 222, 128, 0.58);
+}
+
+@keyframes ag-wine-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 rgba(74, 222, 128, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(74, 222, 128, 0.85);
+  }
+}
+
+.wine-usable-pulse {
+  animation: ag-wine-pulse 1.3s ease-in-out infinite;
+}
+
 /* Modal Backdrop & Panel */
 .modal-backdrop {
   position: fixed;

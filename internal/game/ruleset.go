@@ -42,7 +42,8 @@ type RuleConfig struct {
 	// A06: Hook (9) swaps triggering counter with chosen opponent counter; any side receiving 5 gets normal shield.
 	HookGrantShieldOnFive bool `json:"hookGrantShieldOnFive"`
 
-	// A07: Wine becomes actively usable starting from owner's next own ACTION phase and remains usable thereafter.
+	// A07 (CONFIRMED): Wine is actively usable immediately upon obtaining (including same action phase)
+	// whenever HP < MaxHP, until consumed, destroyed, or leaving 6.
 	WineActiveFromNextOwnAction bool `json:"wineActiveFromNextOwnAction"`
 
 	// A08: Bull Charge allows self targeting; multi-target effects require max targets when available.
@@ -90,7 +91,7 @@ func DefaultRuleConfig() RuleConfig {
 		BullHealAmount:                      2,
 		BullHealBeforeAttack:                true,
 		HookGrantShieldOnFive:               true,
-		WineActiveFromNextOwnAction:         true,
+		WineActiveFromNextOwnAction:         false,
 		BullAllowSelfTarget:                 true,
 		RequireMaxMultiTargetsWhenAvailable: true,
 		ResolveDirectShieldTargetsFirst:     true,

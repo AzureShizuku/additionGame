@@ -210,8 +210,8 @@ func TestT04_SixTouchZeroStacksWine(t *testing.T) {
 	if wines[0].ID != "wn_old" || wines[1].ID == "wn_old" || wines[1].ID == "" {
 		t.Fatalf("unexpected wine IDs: %+v", wines)
 	}
-	if wines[1].AvailableFromAction != p1.ActionOrdinal+1 {
-		t.Fatalf("expected new wine AvailableFromAction=%d, got %d", p1.ActionOrdinal+1, wines[1].AvailableFromAction)
+	if wines[1].AvailableFromAction != p1.ActionOrdinal {
+		t.Fatalf("expected new wine AvailableFromAction=%d, got %d", p1.ActionOrdinal, wines[1].AvailableFromAction)
 	}
 }
 
@@ -459,33 +459,19 @@ func TestT17_T18_WineStorageAndTiming(t *testing.T) {
 	}
 	wineID := snap.Players[0].Counters[0].Wines[0].ID
 
-	// T18a: Even if p1 were injured, using new wine in the same action phase must be rejected.
+	// T18a: Full HP active wine use is rejected.
+	if _, err := eng.Apply("p1", useWineCmd(eng.Snapshot().Version, wineID)); ErrorCodeOf(err) != ErrWineNotAvailable {
+		t.Fatalf("expected WINE_NOT_AVAILABLE at full HP, got %v", err)
+	}
+
+	// T18b (User-confirmed rule): Injured player CAN actively drink newly obtained wine in the SAME action phase!
 	injuredState := eng.Snapshot()
 	injuredState.Players[0].HP = 3
 	engInjured := mustTestEngine(t, injuredState)
-	if _, err := engInjured.Apply("p1", useWineCmd(engInjured.Snapshot().Version, wineID)); ErrorCodeOf(err) != ErrWineNotAvailable {
-		t.Fatalf("expected WINE_NOT_AVAILABLE in same action phase, got %v", err)
-	}
-
-	// Advance p1 -> p2 -> p1's next own action phase.
 	v := engInjured.Snapshot().Version
-	if _, err := engInjured.Apply("p1", endActionCmd(v)); err != nil {
-		t.Fatalf("p1 end action failed: %v", err)
-	}
-	v = engInjured.Snapshot().Version
-	if _, err := engInjured.Apply("p2", touchCmd(v, CounterRef{"p2", 1}, CounterRef{"p1", 1})); err != nil {
-		t.Fatalf("p2 touch failed: %v", err)
-	}
-	v = engInjured.Snapshot().Version
-	if _, err := engInjured.Apply("p2", endActionCmd(v)); err != nil {
-		t.Fatalf("p2 end action failed: %v", err)
-	}
-
-	// Now it is p1's ActionOrdinal 2, HP=3 < MaxHP=4 -> active wine use succeeds and does NOT consume touch budget!
-	v = engInjured.Snapshot().Version
 	upd, err := engInjured.Apply("p1", useWineCmd(v, wineID))
 	if err != nil {
-		t.Fatalf("expected wine use to succeed on next own action phase, got %v", err)
+		t.Fatalf("expected immediate same-turn wine use to succeed when injured, got %v", err)
 	}
 	after := engInjured.Snapshot()
 	if after.Players[0].HP != 4 {
@@ -494,11 +480,23 @@ func TestT17_T18_WineStorageAndTiming(t *testing.T) {
 	if len(after.Players[0].Counters[0].Wines) != 0 {
 		t.Fatalf("expected wine consumed")
 	}
-	if after.TouchUsed != 0 {
-		t.Fatalf("active wine use must not consume touch budget, got TouchUsed=%d", after.TouchUsed)
+	if after.TouchUsed != 1 {
+		t.Fatalf("active wine use must not consume extra touch budget, got TouchUsed=%d", after.TouchUsed)
 	}
 	if !hasEvent(upd.Events, EventWineUsed) || !hasEvent(upd.Events, EventHPChanged) {
 		t.Fatalf("expected WineUsed and HPChanged events")
+	}
+
+	// Verify optional config WineActiveFromNextOwnAction=true still enforces next-turn restriction if enabled.
+	strictState := makeBaseState(makePlayer("p1", 3, 4, 2), makePlayer("p2", 4, 2, 1))
+	strictState.RuleConfig.WineActiveFromNextOwnAction = true
+	engStrict := mustTestEngine(t, strictState)
+	if _, err := engStrict.Apply("p1", touchCmd(0, CounterRef{"p1", 0}, CounterRef{"p2", 0})); err != nil {
+		t.Fatalf("strict touch failed: %v", err)
+	}
+	strictWineID := engStrict.Snapshot().Players[0].Counters[0].Wines[0].ID
+	if _, err := engStrict.Apply("p1", useWineCmd(1, strictWineID)); ErrorCodeOf(err) != ErrWineNotAvailable {
+		t.Fatalf("expected WINE_NOT_AVAILABLE when WineActiveFromNextOwnAction=true, got %v", err)
 	}
 }
 

@@ -36,7 +36,10 @@ func grantWine(tx *applyTx, pIdx int, cIdx int) {
 		return
 	}
 	id := tx.state.nextResourceID("wn")
-	availFrom := p.ActionOrdinal + 1
+	availFrom := p.ActionOrdinal
+	if tx.state.RuleConfig.WineActiveFromNextOwnAction {
+		availFrom = p.ActionOrdinal + 1
+	}
 	c.Wines = append(c.Wines, Wine{
 		ID:                  id,
 		AvailableFromAction: availFrom,

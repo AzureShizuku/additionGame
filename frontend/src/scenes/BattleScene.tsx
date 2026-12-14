@@ -113,7 +113,13 @@ export function BattleScene() {
 
   const pending = view.pending ?? null;
   const boardUrl = assetUrl('board');
+  const wineIcon = assetUrl('status_wine');
   const activePlayerObj = players.find((p) => p.id === responderId);
+  const usableWines = view.legalActions.usableWines ?? [];
+  const totalStoredWines = (bottomPlayer?.counters ?? []).reduce(
+    (sum, c) => sum + (c.wines?.length ?? 0),
+    0,
+  );
 
   const avatarFor = (pid: string) => {
     const idx = players.findIndex((p) => p.id === pid);
@@ -589,29 +595,62 @@ export function BattleScene() {
                 </>
               )}
 
-              {/* Idle Guidance */}
+              {/* Idle Guidance + Direct Wine / End Action CTAs */}
               {canLocalUserAct && !pending && !touchPreview && (
-                <div style={{ fontSize: 14, color: '#e2e8f0', lineHeight: 1.6 }}>
-                  {view.legalActions.canTouch ? (
-                    selectedSource ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                  <div style={{ fontSize: 14, color: '#e2e8f0', lineHeight: 1.6 }}>
+                    {view.legalActions.canTouch ? (
+                      selectedSource ? (
+                        <>
+                          已选中己方数字{' '}
+                          <strong style={{ color: 'var(--ag-gold-bright)' }}>
+                            {bottomPlayer?.counters[selectedSource.index]?.value}
+                          </strong>
+                          ，请点击任意他方存活玩家的计数器进行碰触
+                        </>
+                      ) : (
+                        <>
+                          轮到 <strong style={{ color: 'var(--ag-gold-bright)' }}>{bottomPlayer?.name}</strong>：
+                          请先点击下方己方的一个数字牌
+                        </>
+                      )
+                    ) : usableWines.length > 0 ? (
                       <>
-                        已选中己方数字{' '}
-                        <strong style={{ color: 'var(--ag-gold-bright)' }}>
-                          {bottomPlayer?.counters[selectedSource.index]?.value}
-                        </strong>
-                        ，请点击任意他方存活玩家的计数器进行碰触
+                        本回合碰触已完成，你可以直接点击下方按钮<strong style={{ color: 'var(--ag-heal)' }}>饮酒回复 1 点体力</strong>，或结束行动。
                       </>
                     ) : (
                       <>
-                        轮到 <strong style={{ color: 'var(--ag-gold-bright)' }}>{bottomPlayer?.name}</strong>：
-                        请先点击下方己方的一个数字牌
+                        本回合碰触已完成，点击 <strong style={{ color: 'var(--ag-gold-bright)' }}>结束行动</strong> 交接下一位玩家。
                       </>
-                    )
-                  ) : (
-                    <>
-                      本回合碰触已完成。可使用可用酒回复体力，或点击右下角{' '}
-                      <strong style={{ color: 'var(--ag-gold-bright)' }}>结束行动</strong> 交接下一位玩家。
-                    </>
+                    )}
+                  </div>
+
+                  {(usableWines.length > 0 || view.legalActions.canEndAction) && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+                      {usableWines.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn-emerald wine-usable-pulse"
+                          disabled={submitting}
+                          onClick={() => void handleUseWineActive(usableWines[0])}
+                        >
+                          {wineIcon && (
+                            <img src={wineIcon} alt="酒" style={{ width: 20, height: 20, objectFit: 'contain' }} />
+                          )}
+                          饮酒回血 +1 HP（剩余 {usableWines.length} 瓶）
+                        </button>
+                      )}
+                      {view.legalActions.canEndAction && (
+                        <button
+                          type="button"
+                          className="btn-gold"
+                          disabled={submitting}
+                          onClick={() => void handleEndAction()}
+                        >
+                          结束行动
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -737,22 +776,35 @@ export function BattleScene() {
             </strong>
           </span>
 
-          {(view.legalActions.usableWines ?? []).length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {(view.legalActions.usableWines ?? []).map((wid, idx) => (
-                <button
-                  key={wid}
-                  type="button"
-                  className="btn-navy"
-                  disabled={submitting}
-                  style={{ padding: '5px 10px', borderColor: 'var(--ag-heal)', color: '#bbf7d0' }}
-                  onClick={() => void handleUseWineActive(wid)}
-                >
-                  饮酒 #{idx + 1} (+1 HP)
-                </button>
-              ))}
-            </div>
-          )}
+          {canLocalUserAct && usableWines.length > 0 ? (
+            <button
+              type="button"
+              className="btn-emerald"
+              disabled={submitting}
+              style={{ padding: '6px 14px', fontSize: 13 }}
+              onClick={() => void handleUseWineActive(usableWines[0])}
+            >
+              {wineIcon && <img src={wineIcon} alt="酒" style={{ width: 18, height: 18, objectFit: 'contain' }} />}
+              饮酒回血 +1 HP（可用 {usableWines.length} 瓶）
+            </button>
+          ) : totalStoredWines > 0 ? (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 12,
+                color: '#86efac',
+                background: 'rgba(34, 197, 94, 0.12)',
+                border: '1px solid rgba(74, 222, 128, 0.35)',
+                padding: '4px 10px',
+                borderRadius: 999,
+              }}
+            >
+              {wineIcon && <img src={wineIcon} alt="酒" style={{ width: 14, height: 14, objectFit: 'contain' }} />}
+              已储存酒 ×{totalStoredWines}（满血暂无需饮用）
+            </span>
+          ) : null}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

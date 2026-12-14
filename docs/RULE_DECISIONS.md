@@ -13,7 +13,7 @@
 | A04 | `ASSUMPTION` | 铜墙铁壁（5,5）修复范围 | 两个 5 各补齐到 1 个普通护盾（无论之前是否实际获得过）；另加 1 个额外护盾 | `RuleConfig.FortressRepairBothCounters = true`, `FortressExtraShieldGain = 1` |
 | A05 | `ASSUMPTION` | 金牛撞击（6,6）回复量与能否储存 | 自身立即回复 2 点体力（基础 1 + 额外 1），不新增酒；先回复后攻击；最多回到 `MaxHP` | `RuleConfig.BullHealAmount = 2`, `BullHealBeforeAttack = true` |
 | A06 | `ASSUMPTION` | 钩子（9）交换来源与双方得 5 | 用触发 9 的来源计数器与选定的他方计数器交换；交换后双方得到 5 均获得普通护盾，不触发其他数字或组合 | `RuleConfig.HookGrantShieldOnFive = true` |
-| A07 | `ASSUMPTION` | 酒主动使用期限 | 从获得后的自身下一次行动阶段开始，可在该阶段及后续己方行动阶段主动饮用，直至消耗、被毁或离开 6；主动饮用仅治疗自身 1 点 | `RuleConfig.WineActiveFromNextOwnAction = true` |
+| A07 | `CONFIRMED` | 酒主动使用时机与期限 | **用户已确认（2026-12-14）**：获得酒后**当回合即可立即主动饮用**（无需等下一回合），只要未满血（`HP < MaxHP`）即可在己方行动阶段主动饮用回复 1 点体力，不消耗碰触次数，保留至消耗、被毁或离开 6 | `RuleConfig.WineActiveFromNextOwnAction = false` |
 | A08 | `ASSUMPTION` | 自我攻击与多目标数量 | 普通攻击仅可指定他方；金牛撞击允许指定自己及他方资源/本体；回旋镖、机枪在合法目标足够时必须选满 2 个，双枪允许单目标集中 2 点或两目标各 1 点 | `RuleConfig.BullAllowSelfTarget = true`, `RequireMaxMultiTargetsWhenAvailable = true` |
 | A09 | `ASSUMPTION` | 多目标结算顺序与失效处理 | 所有直接指定普通护盾的目标先按玩家选择顺序结算，其余目标保持玩家选择顺序；后续目标因死亡或资源消失失效时跳过，不重定向 | `RuleConfig.ResolveDirectShieldTargetsFirst = true` |
 | A10 | `ASSUMPTION` | 两个普通护盾抵挡本体伤害顺序 | 计数器 0 优先于计数器 1 | `RuleConfig.ShieldConsumeOrder = [0, 1]` |
@@ -34,4 +34,5 @@
 
 ## 3. 变更记录
 
+- **2026-12-14**：根据用户确认，将 A07 升级为 `CONFIRMED`（`WineActiveFromNextOwnAction = false`），允许获得酒的当回合立即主动饮用回复 1 点体力（未满血时）。
 - **2026-12-13**：初始化文档，完整录入 `docs/AdditionGame_Design.md` 第 3.7 节全部 A01—A17 临时决策。
